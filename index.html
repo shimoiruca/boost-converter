@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>昇圧チョッパ シミュレータ</title>
+<meta name="description" content="昇圧チョッパ(ブーストコンバータ)の動作を、動く回路図と波形で確認できるシミュレータ。入力電圧・デューティ比・周波数・L・C・Rを変えて、出力電圧やリプルを調べられます。">
+<meta property="og:type" content="website"><meta property="og:title" content="昇圧チョッパ シミュレータ"><meta property="og:description" content="昇圧チョッパ(ブーストコンバータ)の動作を、動く回路図と波形で確認できるシミュレータ。入力電圧・デューティ比・周波数・L・C・Rを変えて、出力電圧やリプルを調べられます。"><meta property="og:locale" content="ja_JP">
+<meta name="theme-color" content="#1746c8"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231746c8'/%3E%3Cpath d='M18 4 8 18h7l-1 10 10-14h-7z' fill='%23ffdc4d'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101722);--ink:light-dark(#111a2c,#eef2f9);--mut:light-dark(#56617a,#a5b0c4);--line:light-dark(#d9deea,#2c384c);--on:light-dark(#eef1f8,#1a2434);--stage:light-dark(#1746c8,#12328c);--deep:light-dark(#1039ab,#0d2670);--yel:#ffdc4d;--volt:light-dark(#1d5fd1,#4f8ef0);--amp:light-dark(#c2410c,#e0703a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans JP","Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}h1{font-size:clamp(28px,4vw,42px);line-height:1.15}h2{font-size:22px;line-height:1.3}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}.in{max-width:1240px;margin:auto}
+button,select,input[type=number]{font:inherit;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px}
+button{cursor:pointer}:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+main :focus-visible{outline-color:var(--volt)}svg{display:block;width:100%}svg text{font-family:inherit}
+.mut{color:var(--mut);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.stage{background:var(--stage);color:#fff}.stage .in{display:grid;gap:16px 32px;grid-template-columns:minmax(0,1fr)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.top{justify-content:space-between}
+.stage button,.stage select,.stage input[type=number]{background:var(--deep);color:#fff;border-color:#ffffff59}
+.stage button[aria-pressed=true],#play{background:#fff;color:#0d2670;font-weight:700}
+#cap{min-height:3.2em;max-width:44em}#cap b{color:var(--yel)}
+#tm{flex:1 1 160px}input[type=range]{width:100%;height:32px;margin:0;accent-color:var(--yel);cursor:pointer}
+#ctl{display:grid;gap:8px 28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));align-content:start}
+#ctl .wide{grid-column:1/-1}
+.p label{flex:1}.p .row{gap:6px;flex-wrap:nowrap}.p input[type=number]{width:104px;text-align:right;padding:0 8px}.p .u{width:2.2em}
+@media(min-width:1000px){.stage .in{grid-template-columns:minmax(0,1fr) 300px}.stage .top{grid-column:1/-1}#ctl{grid-template-columns:minmax(0,1fr)}#cbox{align-self:center}}
+[hidden]{display:none!important}
+</style>
+<noscript><p style="padding:16px">このシミュレータを使うには、ブラウザのJavaScriptを有効にしてください。</p></noscript>
+<section class="stage band"><div class="in">
+ <div class="row top"><h1>昇圧チョッパ シミュレータ</h1><div class="row" id="pre" role="group" aria-label="設定例"></div></div>
+ <div id="cbox">
+  <svg id="cir" role="img" aria-label="昇圧チョッパの回路図。電源、インダクタL、スイッチS、ダイオードD、コンデンサC、負荷抵抗R"></svg>
+  <p id="cap"></p>
+  <div class="row" style="margin-top:10px"><button id="play">一時停止</button>
+   <input type="range" id="tm" min="0" max="1000" value="0" aria-label="周期内の時刻">
+   <select id="spd" aria-label="再生速度"><option value=".3">0.3倍</option><option value="1" selected>1倍</option><option value="2">2倍</option></select></div>
+ </div>
+ <div id="ctl"></div>
+</div></section>
+
+<main>
+<style>
+#kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 24px}
+#kpi b{display:block;font-size:clamp(26px,3vw,34px);line-height:1.2;font-weight:700;white-space:nowrap}#kpi small{font-size:14px;color:var(--mut);display:block}
+.head{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;align-items:center;margin-bottom:12px}
+#sig button{padding:0 12px}#sig button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#wav{touch-action:pan-y;cursor:crosshair}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:36px}
+.bd{border-top:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}td:first-child,th:first-child{text-align:left;white-space:normal}
+summary{cursor:pointer;min-height:44px;padding:8px 0;font-weight:500}@media(max-width:600px){table{font-size:13px}td,th{padding:8px 3px}}
+</style>
+<section class="band"><div class="in" id="kpi" aria-live="off"></div></section>
+<section class="band bd"><div class="in">
+ <div class="head"><h2>定常状態の波形(2周期)</h2><div class="row" id="sig" role="group" aria-label="表示する波形"></div></div>
+ <svg id="wav" role="img" aria-label="定常状態の電圧・電流波形。数値は下の表にもあります"></svg>
+ <p class="mut">網掛けはスイッチONの期間。波形をなぞると、その時刻の回路の状態が回路図に表示されます。電圧は変化が見えるように縦軸を拡大しています。</p>
+ <details><summary>波形の数値を表で見る</summary><table><thead><tr><th>波形</th><th>最小</th><th>最大</th><th>平均</th><th>実効値</th></tr></thead><tbody id="tab"></tbody></table></details>
+</div></section>
+<section class="band bd"><div class="in two">
+ <div><h2>起動時の出力電圧</h2><p class="mut" id="stn"></p><svg id="sta" role="img" aria-label="起動時の出力電圧の時間変化"></svg></div>
+ <div><h2>デューティ比と出力電圧</h2><p class="mut" id="gnn"></p><svg id="gan" role="img" aria-label="デューティ比に対する出力電圧"></svg></div>
+</div></section>
+<section class="band bd"><div class="in"><details><summary>計算方法と前提</summary>
+<p class="mut" style="max-width:46em">スイッチON・OFFそれぞれの回路方程式(状態変数は i<sub>L</sub> と v<sub>C</sub>)を4次のルンゲ=クッタ法で解き、1周期後に元の値へ戻る点を定常状態としています。ダイオードは順方向電圧V<sub>F</sub>の一方向素子とし、スイッチングの過渡現象、磁気飽和、フィードバック制御は含みません。理論値は理想素子の式で、連続モードは V<sub>o</sub> = V<sub>in</sub> / (1 − D)、不連続モードは V<sub>o</sub> = V<sub>in</sub> (1 + √(1 + 4D²/K)) / 2、K = 2L f / R です。</p></details></div></section>
+</main>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+/* ---------- パラメータ ---------- */
+const DEF=[
+ ['Vin','入力電圧 Vin','V',1,60,0],['D','デューティ比 D','%',5,90,0],['f','周波数 f','kHz',1,200,1],
+ ['L','インダクタ L','µH',10,5000,1],['C','コンデンサ C','µF',1,2200,1],['R','負荷抵抗 R','Ω',2,1000,1],
+ ['rL','Lの巻線抵抗','Ω',0,1,0],['Ron','Sのオン抵抗','Ω',0,1,0],['Vf','Dの順電圧 VF','V',0,1.5,0],['esr','CのESR','Ω',0,.5,0]];
+const BASE={Vin:12,D:50,f:20,L:200,C:100,R:20,rL:.1,Ron:.05,Vf:.7,esr:.05,loss:false};
+const PRE=[['12→24 V',{}],['5→12 V',{Vin:5,D:58.3,f:100,L:47,C:47,R:24}],['24→48 V',{Vin:24,D:50,f:50,L:150,C:100,R:30}],['軽負荷(不連続)',{L:100,R:200,D:40}]];
+let P={...BASE},vis=['iL','vL','iD','iC','vo'],S=null,u=0,playing=!matchMedia('(prefers-reduced-motion:reduce)').matches,speed=1;
+const clean=o=>{const r={...BASE};for(const d of DEF){const v=+o?.[d[0]];if(o&&o[d[0]]!=null&&isFinite(v))r[d[0]]=Math.min(d[4],Math.max(d[3],v))}r.loss=!!o?.loss;return r};
+
+/* ---------- 計算 ---------- */
+const si=p=>({Vin:p.Vin,D:p.D/100,T:1/(p.f*1e3),L:p.L*1e-6,C:p.C*1e-6,R:p.R,rL:p.loss?p.rL:0,Ron:p.loss?p.Ron:0,Vf:p.loss?p.Vf:0,esr:p.loss?p.esr:0});
+const vout=(q,c,i,v)=>c?(v+q.esr*i)/(1+q.esr/q.R):v*q.R/(q.R+q.esr);
+function run(q,on,i,v,h,n,rec){
+ const di=(c,i,v)=>on?(q.Vin-i*(q.rL+q.Ron))/q.L:c?(q.Vin-i*q.rL-q.Vf-vout(q,1,i,v))/q.L:0;
+ const dv=(c,i,v)=>((c?i:0)-vout(q,c,i,v)/q.R)/q.C;
+ const cond=()=>!on&&(i>0||q.Vin-q.Vf>vout(q,0,0,v));
+ const ev=rec?Math.max(1,Math.floor(n/160)):0;
+ for(let k=0;k<=n;k++){
+  const c=cond();
+  if(rec&&(k%ev===0||k===n))rec(k*h,i,v,on,c);
+  if(k===n)break;
+  const a=di(c,i,v),b=dv(c,i,v),a2=di(c,i+h/2*a,v+h/2*b),b2=dv(c,i+h/2*a,v+h/2*b),a3=di(c,i+h/2*a2,v+h/2*b2),b3=dv(c,i+h/2*a2,v+h/2*b2),a4=di(c,i+h*a3,v+h*b3),b4=dv(c,i+h*a3,v+h*b3);
+  i+=h/6*(a+2*a2+2*a3+a4);v+=h/6*(b+2*b2+2*b3+b4);if(i<0)i=0;
+ }
+ return[i,v];
+}
+const grid=(q,m)=>{const h=Math.min(q.T/m,Math.sqrt(q.L*q.C)/(m/10),q.R*q.C/8,q.L/(q.rL+q.Ron+q.esr+1e-9)/4);
+ return[Math.max(8,Math.ceil(q.D*q.T/h)),Math.max(8,Math.ceil((1-q.D)*q.T/h))]};
+const period=(q,g,i,v,rec)=>{const t=q.D*q.T;[i,v]=run(q,1,i,v,t/g[0],g[0],rec);return run(q,0,i,v,(q.T-t)/g[1],g[1],rec&&((a,...r)=>rec(a+t,...r)))};
+function ideal(q){const K=2*q.L/(q.R*q.T);return K<q.D*(1-q.D)**2?q.Vin*(1+Math.sqrt(1+4*q.D**2/K))/2:q.Vin/(1-q.D)}
+function steady(q,m=400){ // 1周期写像の不動点をニュートン法で求める
+ const g=grid(q,m);let v=ideal(q),i=v*v/q.R/q.Vin*.8;
+ const F=(i,v)=>{const r=period(q,g,i,v);return[r[0]-i,r[1]-v]},N=(f,v)=>Math.abs(f[0])*q.R+Math.abs(f[1]);
+ let f=F(i,v);
+ for(let k=0;k<40&&N(f)>1e-7*q.Vin;k++){
+  const e1=1e-5*(i+.01),e2=1e-5*(v+.01),a=F(i+e1,v),b=F(i,v+e2);
+  const A=(a[0]-f[0])/e1,B=(b[0]-f[0])/e2,C=(a[1]-f[1])/e1,D=(b[1]-f[1])/e2,det=A*D-B*C;
+  if(Math.abs(det)<1e-14)break;
+  const x=-(D*f[0]-B*f[1])/det,y=-(A*f[1]-C*f[0])/det;let s=1,ok=0;
+  for(;s>.01;s/=2){const ni=Math.max(0,i+s*x),nv=Math.max(0,v+s*y),nf=F(ni,nv);if(N(nf)<N(f)){i=ni;v=nv;f=nf;ok=1;break}}
+  if(!ok){for(let j=0;j<20;j++)[i,v]=period(q,g,i,v);f=F(i,v)}
+ }
+ return{i,v,g};
+}
+const SIG={iL:['iL','インダクタ電流','A'],vL:['vL','インダクタ電圧','V'],iS:['iS','スイッチ電流','A'],vS:['vS','スイッチ電圧','V'],iD:['iD','ダイオード電流','A'],iC:['iC','コンデンサ電流','A'],vo:['vo','出力電圧','V']};
+function solve(p){
+ const q=si(p),s=steady(q),a=[];
+ period(q,s.g,s.i,s.v,(t,i,v,on,c)=>{
+  const vo=vout(q,c,i,v),vS=on?i*q.Ron:c?vo+q.Vf:q.Vin,iD=c?i:0;
+  a.push({t,on,c,iL:i,vo,vS,iS:on?i:0,iD,iC:iD-vo/q.R,iR:vo/q.R,vL:on||c?q.Vin-i*q.rL-vS:0})});
+ const st={};
+ for(const k of[...Object.keys(SIG),'iR']){let m=1/0,M=-1/0,A=0,Q=0;
+  a.forEach((x,j)=>{m=Math.min(m,x[k]);M=Math.max(M,x[k]);if(j){const y=a[j-1],h=x.t-y.t;A+=h*(x[k]+y[k])/2;Q+=h*(x[k]**2+y[k]**2+x[k]*y[k])/3}});
+  st[k]={min:m,max:M,avg:A/q.T,rms:Math.sqrt(Q/q.T)}}
+ const dcm=a.some(x=>!x.on&&!x.c);
+ return{q,a,st,dcm,ideal:ideal(q),eff:st.vo.rms**2/q.R/(q.Vin*st.iL.avg)};
+}
+function at(t){ // 時刻tの値(線形補間)
+ const a=S.a,T=S.q.T;t%=T;let lo=0,hi=a.length-1;while(hi-lo>1){const m=lo+hi>>1;a[m].t<=t?lo=m:hi=m}
+ const x=a[lo],y=a[hi],w=y.t>x.t?(t-x.t)/(y.t-x.t):0,r={on:x.on,c:x.c};for(const k in x)if(k!='on'&&k!='c')r[k]=x[k]+w*(y[k]-x[k]);return r;
+}
+function startup(p){
+ const q=si(p),g=grid(q,60),vs=S.st.vo.avg,per=g[0]+g[1],want=5*Math.max(2*q.R*q.C,q.L/((1-q.D)**2*q.R),4*q.T)/q.T;
+ const N=Math.ceil(Math.max(12,Math.min(want,6e5/per)));let i=0,v=0,last=0,pk=0;const o=[[0,0,0]];
+ for(let k=1;k<=N;k++){let m=1/0,M=-1/0;[i,v]=period(q,g,i,v,(t,i,v,on,c)=>{const x=vout(q,c,i,v);m=Math.min(m,x);M=Math.max(M,x)});
+  const mid=(m+M)/2;o.push([k*q.T,m,M]);pk=Math.max(pk,M);if(Math.abs(mid-vs)>.02*vs)last=k}
+ const ok=last<N;return{o:o.slice(0,ok?Math.min(N,Math.max(12,Math.ceil(last*1.4)))+1:N+1),ts:ok?(last+1)*q.T:null,pk,vs};
+}
+
+/* ---------- 表示補助 ---------- */
+const num=(x,n=3)=>{if(Math.abs(x)<5e-4)x=0;const a=Math.abs(x),d=a?Math.max(0,n-1-Math.floor(Math.log10(a)+1e-9)):n-1;return x.toFixed(Math.min(d,3)).replace('-','−')};
+const eng=(x,U)=>{const a=Math.abs(x);return a>=1||a<1e-9?num(x)+' '+U:a>=1e-3?num(x*1e3)+' m'+U:num(x*1e6)+' µ'+U};
+const ticks=(a,b,n)=>{const r=(b-a)/n,p=10**Math.floor(Math.log10(r)),m=r/p,s=p*(m>5?10:m>2?5:m>1?2:1),o=[];for(let k=Math.ceil(a/s-1e-9);k*s<=b+s*1e-9;k++)o.push(k*s);return{o,f:x=>x.toFixed(Math.max(0,-Math.floor(Math.log10(s)+1e-9))).replace(/^-(?=0*\.?0*$)/,'').replace('-','−')}};
+const sub=(s)=>`${s[0]}<tspan font-size=".75em" dy=".25em">${s.slice(1)}</tspan><tspan dy="-.19em">&#8203;</tspan>`;
+
+/* ---------- 回路図 ---------- */
+let fl={},ar={},tx={},blade,IR=1;
+function circuit(){
+ const n=$('cir').clientWidth<600,W=n?520:900,[V,l0,SW,d0,C,R]=n?[44,82,196,232,312,424]:[90,190,400,490,600,740],T=n?112:104,B=350,M=(T+B)/2,lw=n?72:100,s=lw/8;
+ $('cir').setAttribute('viewBox',`0 0 ${W} 384`);
+ const coil=`h${l0-V}`+`a${s} ${s} 0 0 1 ${2*s} 0`.repeat(4)+`H${SW}`;
+ const F={L:`M${V} ${M-26}V${T}${coil}`,S:`M${SW} ${T}V${B}`,Da:`M${SW} ${T}H${d0}`,Db:`M${d0+30} ${T}H${C}`,Ct:`M${C} ${T}V${M-8}`,Cb:`M${C} ${M+8}V${B}`,R:`M${C} ${T}H${R}V${B}H${C}`,G1:`M${C} ${B}H${SW}`,G2:`M${SW} ${B}H${V}V${M+26}`};
+ const w=d=>`<path d="${d}"/>`,dot=(x,y)=>`<circle cx="${x}" cy="${y}" r="5" fill="#fff" stroke="none"/>`;
+ const t=(id,x,y,a='start',c='#fff',b=400)=>`<text id="t_${id}" x="${x}" y="${y}" text-anchor="${a}" fill="${c}" font-weight="${b}"></text>`;
+ const lx=l0+lw/2,dx=d0+15,Y='var(--yel)';
+ $('cir').innerHTML=`<g fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+ ${w(F.L)+w(F.Da)+w(F.Db)+w(F.Ct)+w(F.Cb)+w(F.R)+w(F.G1)+w(F.G2)}<path d="M${SW} ${T}V${M-34}M${SW} ${M+34}V${B}"/></g>
+ <g fill="none" stroke="var(--yel)" stroke-linecap="round" stroke-dasharray="0 22">${Object.keys(F).map(k=>`<path id="f_${k}" d="${F[k]}"/>`).join('')}</g>
+ <g stroke="#fff" stroke-width="3" fill="var(--stage)" stroke-linecap="round" stroke-linejoin="round">
+ <circle cx="${V}" cy="${M}" r="26"/><path d="M${V-7} ${M-11}h14m-7 -7v14M${V-7} ${M+12}h14"/>
+ <path d="M${d0} ${T-16}V${T+16}L${d0+30} ${T}Z"/><path d="M${d0+30} ${T-17}V${T+17}" stroke-width="5"/>
+ <path d="M${C-22} ${M-8}h44M${C-22} ${M+8}h44" stroke-width="5"/>
+ <rect x="${R-12}" y="${M-36}" width="24" height="72"/>
+ <path id="bl" d="M${SW} ${M+34}V${M-34}" stroke-width="5"/>
+ <circle cx="${SW}" cy="${M-34}" r="5"/><circle cx="${SW}" cy="${M+34}" r="5"/></g>
+ ${dot(SW,T)+dot(C,T)+dot(C,B)+dot(SW,B)}
+ <g id="ars" fill="var(--yel)">${[['L',n?(l0+lw+SW)/2-2:(l0+lw+SW)/2,T,0],['S',SW,B-32,90],['D',n?(d0+30+C)/2+2:(d0+30+C)/2,T,0],['C',C,T+36,90],['R',R,T+36,90]].map(([k,x,y,r])=>`<g transform="translate(${x} ${y}) rotate(${r})"><path id="a_${k}" d="M12 0L-9 -11V11Z"/></g>`).join('')}</g>
+ <g font-size="${n?19:18}">
+ ${t('V',V+(n?32:-36),M+(n?6:6),n?'start':'end','#fff',700)}
+ ${t('L',lx,T-58,'middle','#fff',700)+t('iL',lx,T-33,'middle',Y)}
+ ${t('p1',l0-4,T+30,'middle','#fff',700)+t('vL',lx,T+30,'middle')+t('p2',l0+lw+4,T+30,'middle','#fff',700)}
+ ${t('D',dx,T-58,'middle','#fff',700)+t('iD',dx,T-33,'middle',Y)}
+ ${t('S',SW+14,M-4,'start','#fff',700)+t('iS',SW+14,M+22,'start',Y)}
+ ${t('C',C+14,M+38,'start','#fff',700)+t('iC',C+14,M+64,'start',Y)+t('cs',C+14,M+90)}
+ ${t('R',R+(n?18:22),M-12,'start','#fff',700)+t('iR',R+(n?18:22),M+13,'start',Y)+t('vo',R+(n?18:22),M+38)}
+ </g>`;
+ fl={};for(const k in F)fl[k]={e:$('f_'+k),p:0};
+ ar={};for(const k of'LSDCR')ar[k]=$('a_'+k);
+ tx={};for(const k of['V','L','iL','p1','vL','p2','D','iD','S','iS','C','iC','cs','R','iR','vo'])tx[k]=$('t_'+k);
+ blade={e:$('bl'),x:SW,y:M+34,a:null};labels();
+}
+const put=(k,s)=>{if(tx[k]&&tx[k]._s!==s){tx[k]._s=s;tx[k].innerHTML=s}};
+const g=x=>+(+x).toPrecision(4);
+function labels(){put('V',g(P.Vin)+' V');put('L',`L ${g(P.L)} µH`);put('D','D');put('C',`C ${g(P.C)} µF`);put('R',`R ${g(P.R)} Ω`)}
+const CAP={on:'<b>スイッチON:</b>電源がインダクタLにエネルギーをためます。ダイオードDは逆バイアスで遮断され、負荷RにはコンデンサCが放電して電流を流します。',
+ ch:'<b>スイッチOFF:</b>Lが電流を流し続けようとして電圧を発生し、電源電圧に上乗せされます。電流はDを通ってCを充電し、Rにも流れます。',
+ dis:'<b>スイッチOFF:</b>Lの電流がDを通ってRへ流れます。負荷電流より小さいので、不足分をCが放電して補います。',
+ z:'<b>電流ゼロ期間:</b>Lのエネルギーを出し切り、Dも遮断しました。次のONまで、Cだけが負荷に電流を流します(不連続モード)。'};
+let capk;
+function paint(dt){
+ if(!S)return;const x=at(u*2*S.q.T),I={L:x.iL,S:x.iS,Da:x.iD,Db:x.iD,Ct:x.iC,Cb:x.iC,R:x.iR,G1:x.iD,G2:x.iL};
+ for(const k in fl){const o=fl[k],i=I[k]/IR,on=Math.abs(i)>.004;o.p=(o.p+i*170*dt)%22;o.e.style.display=on?'':'none';o.e.setAttribute('stroke-dashoffset',(-o.p).toFixed(2));o.e.setAttribute('stroke-width',(7+5*Math.sqrt(Math.abs(i))).toFixed(1))}
+ for(const[k,i]of[['L',x.iL],['S',x.iS],['D',x.iD],['C',x.iC],['R',x.iR]]){ar[k].style.display=Math.abs(i)/IR>.004?'':'none';ar[k].setAttribute('transform',i<0?'rotate(180)':'')}
+ const ang=x.on?0:-34;blade.a=blade.a==null||!dt?ang:blade.a+(ang-blade.a)*Math.min(1,dt*18);
+ blade.e.setAttribute('transform',`rotate(${blade.a.toFixed(1)} ${blade.x} ${blade.y})`);
+ for(const k of['iL','iS','iD','iC','iR'])put(k,sub(k)+' '+num(Math.abs(x[k])<.004*IR?0:Math.abs(x[k]))+' A');put('cs',Math.abs(x.iC)<.004*IR?'':x.iC>0?'充電中':'放電中');
+ put('vL',num(Math.abs(x.vL))+' V');const z=Math.abs(x.vL)<.01*P.Vin;put('p1',z?'':x.vL>0?'+':'−');put('p2',z?'':x.vL>0?'−':'+');
+ put('vo',sub('vo')+' '+num(x.vo)+' V');put('S',x.on?'S ON':'S OFF');
+ const c=x.on?'on':!x.c?'z':x.iC>=0?'ch':'dis';if(c!==capk){capk=c;$('cap').innerHTML=CAP[c]}
+ $('tm').value=Math.round(u*1000);cursor(x);
+}
+
+/* ---------- 波形 ---------- */
+let WV=null;
+const tu=T=>T>=1?[1,'s']:T>=2e-3?[1e3,'ms']:[1e6,'µs'];
+function waves(){
+ const e=$('wav'),W=e.clientWidth,l=58,r=W-12,H=76,G=40,T=S.q.T,n=vis.length,h=n*(H+G)+30,X=t=>l+(r-l)*t/(2*T);let o='',o2='',rows=[];
+ e.setAttribute('viewBox',`0 0 ${W} ${h}`);e.style.height=h+'px';
+ const tt=S.a.concat(S.a.map(a=>({...a,t:a.t+T})));
+ vis.forEach((k,j)=>{
+  const y0=j*(H+G)+30,st=S.st[k],cur=SIG[k][2]=='A';let a=st.min,b=st.max;
+  if(k!='vo'){a=Math.min(0,a);b=Math.max(0,b)}const m=Math.max(b-a,Math.abs(b)*.002,1e-3);const pad=(m-(b-a))/2+m*.08;a-=a==0&&k!='vo'?0:pad;b+=pad;
+  const Y=v=>y0+H-H*(v-a)/(b-a),tk=ticks(a,b,3);
+  for(const s of[0,1])o+=`<rect x="${X(s*T)}" y="${y0}" width="${X(S.q.D*T)-l}" height="${H}" fill="var(--on)"/>`;
+  o+=tk.o.map(v=>`<path d="M${l} ${Y(v).toFixed(1)}H${r}" stroke="var(--line)"/><text x="${l-8}" y="${Y(v)+4.5}" text-anchor="end" font-size="13" fill="var(--mut)">${tk.f(v)}</text>`).join('');
+  o+=`<path d="M${tt.map(p=>X(p.t).toFixed(1)+' '+Y(p[k]).toFixed(1)).join('L')}" fill="none" stroke="var(--${cur?'amp':'volt'})" stroke-width="2" stroke-linejoin="round"/>`;
+  o2+=`<rect x="${l}" y="${y0-25}" width="176" height="23" fill="var(--bg)"/><text x="${l}" y="${y0-9}" font-size="15" fill="var(--ink)" font-weight="500">${sub(SIG[k][0])} ${SIG[k][1]} [${SIG[k][2]}]</text><text id="w_${k}" x="${r}" y="${y0-9}" font-size="15" text-anchor="end" fill="var(--ink)" font-weight="700" stroke="var(--bg)" stroke-width="6" paint-order="stroke"></text>`;
+  rows.push({k,Y})});
+ const[c,U]=tu(2*T),xt=ticks(0,2*T*c,W<500?4:8),yb=n*(H+G)+10;
+ o+=xt.o.map((v,i)=>i<xt.o.length-1||X(v/c)<r-34?`<text x="${X(v/c)}" y="${yb}" font-size="13" text-anchor="middle" fill="var(--mut)">${xt.f(v)}</text>`:'').join('')+`<text x="${r}" y="${yb}" font-size="13" text-anchor="end" fill="var(--mut)">${U}</text>`;
+ o+=`<g id="cur"><path d="M0 22V${n*(H+G)-8}" stroke="var(--ink)" stroke-width="1.5"/>${rows.map(R=>`<circle id="c_${R.k}" r="5" fill="var(--${SIG[R.k][2]=='A'?'amp':'volt'})" stroke="var(--bg)" stroke-width="2"/>`).join('')}</g>`;
+ e.innerHTML=o+o2;WV={X,rows,l,r,cur:$('cur'),d:rows.map(R=>$('c_'+R.k)),t:rows.map(R=>$('w_'+R.k))};cursor(at(u*2*T));
+}
+function cursor(x){if(!WV)return;WV.cur.setAttribute('transform',`translate(${WV.X(u*2*S.q.T).toFixed(1)} 0)`);WV.rows.forEach((R,j)=>{WV.d[j].setAttribute('cy',R.Y(x[R.k]).toFixed(1));WV.t[j].textContent=num(x[R.k],4)+' '+SIG[R.k][2]})}
+
+/* ---------- 起動・特性グラフ ---------- */
+let ST,GN;
+function axes(e,x1,y1,xu,H=290){
+ const W=e.clientWidth,l=48,r=W-14,t=18,b=H-34,X=v=>l+(r-l)*v/x1,Y=v=>b-(b-t)*v/y1,tx=ticks(0,x1,W<420?4:6),ty=ticks(0,y1,5);
+ e.setAttribute('viewBox',`0 0 ${W} ${H}`);e.style.height=H+'px';
+ return{X,Y,l,r,t,b,s:ty.o.map(v=>`<path d="M${l} ${Y(v)}H${r}" stroke="var(--line)"/><text x="${l-8}" y="${Y(v)+4.5}" font-size="13" text-anchor="end" fill="var(--mut)">${ty.f(v)}</text>`).join('')+tx.o.filter(v=>X(v)<r-36).map(v=>`<text x="${X(v)}" y="${b+20}" font-size="13" text-anchor="middle" fill="var(--mut)">${tx.f(v)}</text>`).join('')+`<text x="${r}" y="${b+20}" font-size="13" text-anchor="end" fill="var(--mut)">${xu}</text><text x="${l-8}" y="11" font-size="13" text-anchor="end" fill="var(--mut)">V</text>`};
+}
+const tip=(e,A,fn)=>{ // ホバー表示
+ e.insertAdjacentHTML('beforeend',`<g class="tip" style="display:none"><path d="M0 ${A.t}V${A.b}" stroke="var(--ink)"/><circle r="5" fill="var(--volt)" stroke="var(--bg)" stroke-width="2"/><text y="${A.b-12}" font-size="14" font-weight="700" fill="var(--ink)" stroke="var(--bg)" stroke-width="5" paint-order="stroke"></text></g>`);
+ const G=e.lastElementChild,[,c,t]=G.children;
+ e.onpointermove=v=>{const x=Math.min(A.r,Math.max(A.l,v.clientX-e.getBoundingClientRect().left)),q=fn((x-A.l)/(A.r-A.l)),px=A.X(q[0]),f=px>(A.l+A.r)/2;G.style.display='';G.setAttribute('transform',`translate(${px} 0)`);c.setAttribute('cy',A.Y(q[1]));t.textContent=q[2];t.setAttribute('x',f?-10:10);t.setAttribute('text-anchor',f?'end':'start')};
+ e.onpointerleave=()=>G.style.display='none'};
+function lower(){
+ if(ST){const o=ST.o,T=o[o.length-1][0],[c,U]=tu(T),e=$('sta'),A=axes(e,T*c,Math.max(ST.pk,ST.vs)*1.12,U),X=t=>A.X(t*c),k=Math.max(1,Math.floor(o.length/500)),q=[];
+  for(let i=0;i<o.length;i+=k){let m=1/0,M=-1/0;for(const p of o.slice(i,i+k)){m=Math.min(m,p[1]);M=Math.max(M,p[2])}q.push([o[i][0],m,M])}
+  const up=q.map(p=>X(p[0]).toFixed(1)+' '+A.Y(p[2]).toFixed(1)),dn=q.map(p=>X(p[0]).toFixed(1)+' '+A.Y(p[1]).toFixed(1)).reverse();
+  e.innerHTML=A.s+`<path d="M${A.l} ${A.Y(ST.vs)}H${A.r}" stroke="var(--mut)" stroke-dasharray="5 5"/><path d="M${up.concat(dn).join('L')}Z" fill="var(--volt)" stroke="var(--volt)" stroke-width="2" stroke-linejoin="round"/><text x="${A.r}" y="${A.Y(ST.vs)+20}" font-size="14" text-anchor="end" fill="var(--ink)" stroke="var(--bg)" stroke-width="5" paint-order="stroke">定常値 ${num(ST.vs)} V</text>`;
+  tip(e,A,f=>{const p=o[Math.round(f*(o.length-1))];return[p[0]*c,(p[1]+p[2])/2,num((p[1]+p[2])/2)+' V / '+num(p[0]*c)+' '+U]});
+  const ov=(ST.pk/ST.vs-1)*100;
+  $('stn').textContent=(ST.ts?`${num(ST.ts*c)} ${U}で定常値の±2%に落ち着きます。`:'時定数が長いため、起動の初めの部分だけを表示しています。')+(ov>3?`最大 ${num(ST.pk)} V(定常値の ${Math.round(ov)}% 増)まで上がります。`:'')}
+ if(GN){const e=$('gan'),vis2=P.loss,ym=Math.max(S.st.vo.avg*1.35,P.Vin*6),A=axes(e,90,ym,'D [%]'),ln=j=>GN.map(p=>A.X(p[0]).toFixed(1)+' '+A.Y(p[j]).toFixed(1)).join('L'),vx=A.X(P.D),vy=A.Y(S.st.vo.avg),f=vx>(A.l+A.r)/2;
+  e.innerHTML=`<clipPath id="cl"><rect x="${A.l}" y="${A.t}" width="${A.r-A.l}" height="${A.b-A.t}"/></clipPath>`+A.s+`<g clip-path="url(#cl)" fill="none" stroke-width="2">${vis2?`<path d="M${ln(2)}" stroke="var(--mut)" stroke-dasharray="5 5"/>`:''}<path d="M${ln(1)}" stroke="var(--volt)"/></g><circle cx="${vx}" cy="${vy}" r="6" fill="var(--amp)" stroke="var(--bg)" stroke-width="2"/><text x="${vx+(f?-12:12)}" y="${f?vy-8:vy+22}" text-anchor="${f?'end':'start'}" font-size="14" font-weight="700" fill="var(--ink)" stroke="var(--bg)" stroke-width="5" paint-order="stroke">現在 ${num(S.st.vo.avg)} V</text>`;
+  tip(e,A,f=>{const p=GN.reduce((a,b)=>Math.abs(b[0]-f*90)<Math.abs(a[0]-f*90)?b:a);return[p[0],Math.min(p[1],ym),`D ${num(p[0])}% で ${num(p[1])} V`]});
+  $('gnn').textContent=vis2?'実線は損失を含む計算値、破線は理想素子の理論値。Dを上げすぎると、損失のため電圧は伸びなくなります。':'Dを大きくするほど出力電圧が上がります。「損失あり」にすると実際の素子に近い曲線と比べられます。'}
+}
+
+/* ---------- 更新 ---------- */
+let tmr;
+function update(){
+ S=solve(P);IR=Math.max(S.st.iL.max,1e-6);const s=S.st;labels();
+ $('kpi').innerHTML=[['平均出力電圧',num(s.vo.avg,4)+' V',`理論値 ${num(S.ideal,4)} V`],['昇圧比',num(s.vo.avg/P.Vin)+' 倍',`出力電力 ${eng(s.vo.rms**2/P.R,'W')}`],['出力電圧リプル',eng(s.vo.max-s.vo.min,'V'),`平均の ${num((s.vo.max-s.vo.min)/s.vo.avg*100)}%`],['Lの電流リプル',eng(s.iL.max-s.iL.min,'A'),`平均 ${eng(s.iL.avg,'A')}、最大 ${eng(s.iL.max,'A')}`],['動作モード',S.dcm?'不連続':'連続',`境界は L = ${num(P.D/100*(1-P.D/100)**2*P.R/(2*P.f*1e3)*1e6)} µH(理想)`],['効率',P.loss?num(Math.min(1,S.eff)*100)+'%':'100%',P.loss?`損失 ${eng(Math.max(0,1/S.eff-1)*s.vo.rms**2/P.R,'W')}`:'理想素子のため損失なし']].map(k=>`<div><small>${k[0]}</small><b>${k[1]}</b><small>${k[2]}</small></div>`).join('');
+ $('tab').innerHTML=Object.keys(SIG).map(k=>`<tr><td>${SIG[k][1]} [${SIG[k][2]}]</td>${['min','max','avg','rms'].map(j=>`<td>${num(s[k][j],4)}</td>`).join('')}</tr>`).join('');
+ waves();paint(0);
+ try{localStorage.setItem('boost-v1',JSON.stringify({P,vis}))}catch{}
+ clearTimeout(tmr);tmr=setTimeout(()=>{ST=startup(P);GN=[];for(let d=0;d<=90;d+=2.5){const p={...P,D:Math.max(.5,d)},q=si(p);let v=steady(q,80);GN.push([d,vout(q,1,v.i,v.v),ideal(q)])}lower()},120);
+}
+function sync(){for(const[k,,,lo,hi,lg]of DEF){$('n_'+k).value=g(P[k]);$('r_'+k).value=lg?Math.log(P[k]/lo)/Math.log(hi/lo)*1000:(P[k]-lo)/(hi-lo)*1000}
+ $('m0').setAttribute('aria-pressed',!P.loss);$('m1').setAttribute('aria-pressed',P.loss);document.querySelectorAll('.x').forEach(e=>e.hidden=!P.loss);
+ [...$('pre').children].forEach((b,j)=>b.setAttribute('aria-pressed',DEF.slice(0,6).every(([k])=>P[k]===({...BASE,...PRE[j][1]})[k])))}
+function setPlay(p){playing=p;$('play').textContent=p?'一時停止':'再生'}
+function start(d){
+ let o=d&&d.P?d:null;if(!o)try{o=JSON.parse(localStorage.getItem('boost-v1'))}catch{}
+ if(o){P=clean(o.P);if(Array.isArray(o.vis)){const v=Object.keys(SIG).filter(k=>o.vis.includes(k));if(v.length)vis=v}}
+ $('ctl').innerHTML=DEF.map(([k,n,un,lo,hi],j)=>(j==6?`<div class="row wide" role="group" aria-label="素子モデル"><button id="m0">理想素子</button><button id="m1">損失あり</button></div>`:'')+`<div class="p${j>5?' x':''}"><div class="row"><label for="n_${k}">${n}</label><input type="number" id="n_${k}" min="${lo}" max="${hi}" step="any" inputmode="decimal"><span class="u">${un}</span></div><input type="range" id="r_${k}" min="0" max="1000" step="1" aria-label="${n}"></div>`).join('');
+ $('pre').innerHTML=PRE.map(p=>`<button>${p[0]}</button>`).join('');
+ [...$('pre').children].forEach((b,j)=>b.onclick=()=>{P={...P,...Object.fromEntries(DEF.slice(0,6).map(([k])=>[k,BASE[k]])),...PRE[j][1]};sync();update()});
+ for(const[k,,,lo,hi,lg]of DEF){
+  $('r_'+k).oninput=e=>{const x=e.target.value/1000;P[k]=lg?Math.min(hi,Math.max(lo,+(lo*(hi/lo)**x).toPrecision(2))):hi<=2?+(lo+(hi-lo)*x).toFixed(2):Math.round((lo+(hi-lo)*x)*2)/2;sync();update()};
+  $('n_'+k).onchange=e=>{const v=parseFloat(e.target.value);if(isFinite(v))P[k]=Math.min(hi,Math.max(lo,v));sync();update()}}
+ $('m0').onclick=()=>{P.loss=false;sync();update()};$('m1').onclick=()=>{P.loss=true;sync();update()};
+ $('sig').innerHTML=Object.keys(SIG).map(k=>`<button data-k="${k}" aria-pressed="${vis.includes(k)}" aria-label="${SIG[k][1]}">${k[0]}<sub>${k.slice(1)}</sub></button>`).join('');
+ $('sig').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;if(vis.includes(k)){if(vis.length<2)return;vis=vis.filter(x=>x!=k)}else vis=Object.keys(SIG).filter(x=>x==k||vis.includes(x));b.setAttribute('aria-pressed',vis.includes(k));update()};
+ $('play').onclick=()=>setPlay(!playing);$('spd').onchange=e=>speed=+e.target.value;
+ $('tm').oninput=e=>{setPlay(false);u=Math.min(.9999,e.target.value/1000);paint(0)};
+ const mv=e=>{if(e.type=='pointermove'&&e.pointerType!='mouse'&&!e.buttons)return;setPlay(false);u=Math.min(.9999,Math.max(0,(e.clientX-$('wav').getBoundingClientRect().left-WV.l)/(WV.r-WV.l)));paint(0)};
+ $('wav').onpointerdown=mv;$('wav').onpointermove=mv;
+ setPlay(playing);sync();circuit();update();
+ let w=0;const ro=new ResizeObserver(()=>{if(innerWidth!==w){w=innerWidth;circuit();waves();paint(0);lower()}});ro.observe(document.body);
+ let t0=0;const loop=t=>{const dt=Math.min(.05,(t-t0)/1000);t0=t;if(playing){u=(u+dt*speed/10)%1;paint(dt*speed)}requestAnimationFrame(loop)};requestAnimationFrame(loop);
+}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({P,vis}));hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script></body></html>
